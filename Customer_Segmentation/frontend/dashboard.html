@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Segmentation Dashboard</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 20px; background: #f0f2f5; }
+        .container { max-width: 950px; margin: auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .nav { margin-bottom: 25px; text-align: center; border-bottom: 2px solid #eee; padding-bottom: 15px; }
+        .nav a { margin: 0 15px; text-decoration: none; font-weight: 600; color: #007bff; font-size: 16px; }
+        .header-actions { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .btn-danger { background: #dc3545; color: white; border: none; padding: 10px 18px; border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        .btn-danger:hover { background: #c82333; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        th { background: #007bff; color: white; }
+        tr:nth-child(even) { background-color: #f9f9f9; }
+        .no-data { text-align: center; padding: 20px; color: #777; font-weight: bold; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="nav">
+        <a href="index.html">Home & Simulator</a> |
+        <a href="add_customer.html">Add Customer</a> |
+        <a href="dashboard.html">Dashboard</a>
+    </div>
+
+    <div class="header-actions">
+        <h2 style="margin: 0; color: #2c3e50;">Saved Customer Database</h2>
+        <button class="btn-danger" onclick="clearAllData()">🗑️ Clear All Data</button>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Age</th>
+                <th>Income ($k)</th>
+                <th>Spending Score</th>
+                <th>Segment</th>
+            </tr>
+        </thead>
+        <tbody id="dashboardTable"></tbody>
+    </table>
+</div>
+
+<script>
+// Load customer records from Backend
+async function loadCustomers() {
+    const res = await fetch('/api/customers');
+    const data = await res.json();
+    const tbody = document.getElementById('dashboardTable');
+    tbody.innerHTML = '';
+
+    if (data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="no-data">No saved customers found in database.</td></tr>';
+        return;
+    }
+
+    data.forEach(c => {
+        tbody.innerHTML += `
+            <tr>
+                <td>${c.id}</td>
+                <td>${c.name}</td>
+                <td>${c.age}</td>
+                <td>$${c.income}k</td>
+                <td>${c.score}</td>
+                <td><b>${c.segment}</b></td>
+            </tr>
+        `;
+    });
+}
+
+// Clear all customer records
+async function clearAllData() {
+    if (confirm("Kya aap sach me saara data remove karna chahte hain?")) {
+        const res = await fetch('/api/clear-customers', { method: 'DELETE' });
+        if (res.ok) {
+            alert("Saara customer data delete ho gaya hai!");
+            loadCustomers();
+        } else {
+            alert("Data delete karne me error aaya.");
+        }
+    }
+}
+
+// Run on page load
+loadCustomers();
+</script>
+</body>
+</html>
+<script>
+
+async function loadCustomers() {
+
+    const tableBody = document.getElementById("dashboardTable");
+
+    tableBody.innerHTML = `
+        <tr>
+            <td colspan="6" style="text-align:center;">
+                Loading customers...
+            </td>
+        </tr>
+    `;
+
+    try {
+
+        const response = await fetch("/api/customers");
+
+        const customers = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                customers.error || "Unable to load customers"
+            );
+        }
+
+        tableBody.innerHTML = "";
+
+        if (customers.length === 0) {
+
+            tableBody.innerHTML = `
+                <tr>
+                    <td colspan="6" style="text-align:center;">
+                        No customers found.
+                    </td>
+                </tr>
+            `;
+
+            return;
+        }
+
+
+        customers.forEach(customer => {
+
+            const row = document.createElement("tr");
+
+            row.innerHTML = `
+                <td>${customer.id}</td>
+                <td>${customer.name}</td>
+                <td>${customer.age}</td>
+                <td>${customer.annual_income}</td>
+                <td>${customer.spending_score}</td>
+                <td>
+                    <strong>${customer.segment}</strong>
+                </td>
+            `;
+
+            tableBody.appendChild(row);
+
+        });
+
+    } catch (error) {
+
+        console.error(
+            "Dashboard Error:",
+            error
+        );
+
+        tableBody.innerHTML = `
+            <tr>
+                <td colspan="6"
+                    style="text-align:center; color:red;">
+                    ❌ ${error.message}
+                </td>
+            </tr>
+        `;
+    }
+}
+
+
+// ===============================
+// CLEAR ALL DATA
+// ===============================
+
+async function clearAllData() {
+
+    const confirmDelete = confirm(
+        "Are you sure you want to delete ALL customers?"
+    );
+
+    if (!confirmDelete) {
+        return;
+    }
+
+    try {
+
+        const response = await fetch(
+            "/api/clear-customers",
+            {
+                method: "DELETE"
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+
+            throw new Error(
+                result.error ||
+                "Unable to clear customers"
+            );
+        }
+
+        alert(
+            "✅ All customer data has been deleted."
+        );
+
+        // Refresh table
+        loadCustomers();
+
+    } catch (error) {
+
+        console.error(error);
+
+        alert(
+            "❌ " + error.message
+        );
+    }
+}
+
+
+// ===============================
+// LOAD DATA WHEN DASHBOARD OPENS
+// ===============================
+
+document.addEventListener(
+    "DOMContentLoaded",
+    function() {
+
+        loadCustomers();
+
+    }
+);
+
+</script>

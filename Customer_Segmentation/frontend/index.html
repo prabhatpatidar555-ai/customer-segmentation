@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Segmentation Engine</title>
+    <!-- Chart.js CDN for Visual Graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 20px; background: #f0f2f5; }
+        .container { max-width: 950px; margin: auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .nav { margin-bottom: 25px; text-align: center; border-bottom: 2px solid #eee; padding-bottom: 15px; }
+        .nav a { margin: 0 15px; text-decoration: none; font-weight: 600; color: #007bff; font-size: 16px; }
+        .nav a:hover { color: #0056b3; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; margin-bottom: 25px; }
+        .card { background: #fafafa; border: 1px solid #e1e4e8; padding: 20px; border-radius: 10px; }
+        .card h3 { margin-top: 0; color: #333; }
+        label { font-weight: bold; font-size: 14px; display: block; margin-top: 10px; color: #555; }
+        input[type="number"], input[type="file"], input[type="text"] { width: 100%; padding: 10px; margin: 5px 0 15px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 6px; }
+        button { width: 100%; padding: 12px; background: #28a745; color: white; border: none; font-size: 16px; cursor: pointer; border-radius: 6px; font-weight: bold; transition: 0.3s; }
+        button:hover { background: #218838; }
+        .btn-blue { background: #007bff; }
+        .btn-blue:hover { background: #0069d9; }
+        .result-box { margin-top: 15px; padding: 12px; background: #e9ecef; border-left: 5px solid #007bff; border-radius: 4px; font-weight: bold; display: none; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 14px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background: #007bff; color: white; }
+        .chart-container { position: relative; height: 260px; width: 100%; margin-top: 15px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="nav">
+        <a href="index.html">Home & Simulator</a> |
+        <a href="add_customer.html">Add Customer</a> |
+        <a href="dashboard.html">Dashboard</a>
+    </div>
+
+    <h2 style="text-align: center; color: #2c3e50;">Customer Segmentation & Analytics Engine</h2>
+
+    <div class="grid">
+        <!-- Interactive Customer Selector & Simulator -->
+        <div class="card">
+            <h3>Custom Customer Simulator</h3>
+            <label>Customer Name:</label>
+            <input type="text" id="simName" value="Sample Customer">
+
+            <label>Age:</label>
+            <input type="number" id="simAge" value="0" min="18" max="100">
+
+            <label>Annual Income ($k):</label>
+            <input type="number" id="simIncome" value="0" min="1" max="200">
+
+            <label>Spending Score (1-100):</label>
+            <input type="number" id="simScore" value="0" min="1" max="100">
+
+            <button onclick="analyzeCustomer()">Analyze & Predict Segment</button>
+
+            <div id="simResult" class="result-box"></div>
+        </div>
+
+        <!-- Dynamic Graph Visualizer -->
+        <div class="card">
+            <h3>Customer Feature Breakdown Graph</h3>
+            <div class="chart-container">
+                <canvas id="customerChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bulk CSV Section -->
+    <div class="card">
+        <h3>Bulk Segmentation (Upload CSV Dataset)</h3>
+        <input type="file" id="csvFile" accept=".csv">
+        <button class="btn-blue" onclick="uploadCSV()">Upload & Segment Dataset</button>
+        
+        <div id="csvOutput" style="display:none;">
+            <table id="csvTable">
+                <thead>
+                    <tr><th>Age</th><th>Income ($k)</th><th>Score</th><th>Segment</th></tr>
+                </thead>
+                <tbody id="csvTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+let myChart = null;
+
+// Initialize Graph
+function renderChart(age = 0, income = 0, score = 0) {
+    const ctx = document.getElementById('customerChart').getContext('2d');
+    
+    if (myChart) {
+        myChart.destroy();
+    }
+
+    myChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['Age', 'Annual Income ($k)', 'Spending Score (1-100)'],
+            datasets: [{
+                label: 'Selected Customer Metrics',
+                data: [age, income, score],
+                backgroundColor: [
+                    'rgba(54, 162, 235, 0.7)',
+                    'rgba(75, 192, 192, 0.7)',
+                    'rgba(255, 99, 132, 0.7)'
+                ],
+                borderColor: [
+                    'rgba(54, 162, 235, 1)',
+                    'rgba(75, 192, 192, 1)',
+                    'rgba(255, 99, 132, 1)'
+                ],
+                borderWidth: 1.5
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: { beginAtZero: true, max: 100 }
+            }
+        }
+    });
+}
+
+// Predict segment & update chart
+async function analyzeCustomer() {
+    const name = document.getElementById('simName').value;
+    const age = parseInt(document.getElementById('simAge').value) || 0;
+    const income = parseFloat(document.getElementById('simIncome').value) || 0;
+    const score = parseInt(document.getElementById('simScore').value) || 0;
+
+    // Update Bar Graph
+    renderChart(age, income, score);
+
+    // Call Backend API
+    const res = await fetch('/api/add-customer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, age, income, score })
+    });
+
+    const data = await res.json();
+    const resultBox = document.getElementById('simResult');
+    resultBox.style.display = 'block';
+    resultBox.innerHTML = `Predicted Segment: <br><span style="color:#d9534f; font-size:18px;">${data.segment}</span>`;
+}
+
+// CSV Upload handler
+async function uploadCSV() {
+    const fileInput = document.getElementById('csvFile');
+    if (fileInput.files.length === 0) return alert("Select a CSV file first!");
+
+    const formData = new FormData();
+    formData.append("file", fileInput.files[0]);
+
+    const res = await fetch('/api/upload-csv', { method: 'POST', body: formData });
+    const data = await res.json();
+    
+    const tbody = document.getElementById('csvTableBody');
+    tbody.innerHTML = '';
+    data.forEach(r => {
+        tbody.innerHTML += `<tr><td>${r.Age}</td><td>${r.Annual_Income}</td><td>${r.Spending_Score}</td><td><b>${r.Segment}</b></td></tr>`;
+    });
+    document.getElementById('csvOutput').style.display = 'block';
+}
+
+// Initial chart render on page load
+renderChart();
+</script>
+</body>
+</html>
